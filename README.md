@@ -1,6 +1,6 @@
 # homebrew-oss
 
-[Security report](https://coverage.aiagentlens.com/v1/admin/repos/homebrew-oss/security)
+[![Security](https://coverage.aiagentlens.com/v1/repos/homebrew-oss/security.svg)](https://coverage.aiagentlens.com/v1/admin/repos/homebrew-oss/security)
 
 Homebrew tap for the open-source AI Agent Lens tools. It has the `agentshield` formula, which builds from source.
 
