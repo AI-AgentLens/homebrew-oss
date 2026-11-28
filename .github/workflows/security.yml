@@ -1,0 +1,74 @@
+name: Security report
+
+on:
+  push:
+    branches: [main]
+  # Never pull_request_target: fork code must not run with the token.
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-report-${{ github.ref }}
+  # Cancel only pull request runs, so a main run always uploads every tool.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    name: Dependencies, secrets and configuration
+    # Public repository: GitHub-hosted runners only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COVERAGE_URL: ${{ vars.COVERAGE_URL }}
+      # Upload only from this repository. A fork pull request gets no token.
+      UPLOAD: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.76.2
+          cache: false
+      - name: Install gitleaks and zizmor
+        run: |
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          curl -fsSLo gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSLo zizmor.tgz https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          sha256sum --check --strict <<'EOF'
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz
+          bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b  zizmor.tgz
+          EOF
+          tar -xzf gitleaks.tgz -C "$bin" gitleaks
+          tar -xzf zizmor.tgz -C "$bin"
+          echo "$bin" >> "$GITHUB_PATH"
+      # Formulae have no unit tests, so there is no coverage upload. This checks the Ruby syntax.
+      - name: Check formula syntax
+        run: for f in Formula/*.rb; do ruby -c "$f"; done
+      - name: Scan with trivy
+        run: |
+          trivy fs --quiet --scanners vuln,secret,misconfig \
+            --format sarif --output "$RUNNER_TEMP/trivy.sarif" --skip-dirs .git .
+      - name: Scan with gitleaks
+        run: |
+          gitleaks git --no-banner --redact --exit-code 0 \
+            --report-format sarif --report-path "$RUNNER_TEMP/gitleaks.sarif" .
+      - name: Scan workflows with zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --no-exit-codes --format sarif .github/workflows > "$RUNNER_TEMP/zizmor.sarif"
+      - name: Publish security results
+        if: env.UPLOAD == 'true'
+        env:
+          COVERAGE_TOKEN: ${{ secrets.COVERAGE_TOKEN }}
+        run: |
+          curl -fsS "$COVERAGE_URL/ci/report-v1.py" -o "$RUNNER_TEMP/report.py"
+          echo "2fdc63deb08671883fc7107e53b98cba8308b5e19475f75eeef547890c861e03  $RUNNER_TEMP/report.py" | sha256sum --check --status
+          for tool in trivy gitleaks zizmor; do
+            python3 "$RUNNER_TEMP/report.py" security "$RUNNER_TEMP/$tool.sarif"
+          done
