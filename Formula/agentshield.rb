@@ -3,7 +3,7 @@ class Agentshield < Formula
   homepage "https://github.com/AI-AgentLens/agentshield-oss"
   url "https://github.com/AI-AgentLens/agentshield-oss.git", branch: "main"
   version "0.3.202611241430"
-  license "Apache-2.0"
+  license "MIT"
   head "https://github.com/AI-AgentLens/agentshield-oss.git", branch: "main"
 
   depends_on "go" => :build

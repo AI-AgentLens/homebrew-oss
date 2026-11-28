@@ -7,3 +7,7 @@ Homebrew tap for the open-source AI Agent Lens tools. It has the `agentshield` f
 ```bash
 brew install ai-agentlens/oss/agentshield
 ```
+
+## License
+
+The files in this repository are MIT licensed. See [LICENSE](LICENSE).
