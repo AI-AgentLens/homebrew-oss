@@ -2,7 +2,7 @@ class Agentshield < Formula
   desc "Open-source runtime security gateway for AI coding agents"
   homepage "https://github.com/AI-AgentLens/agentshield-oss"
   url "https://github.com/AI-AgentLens/agentshield-oss.git", branch: "main"
-  version "0.3.202612010019"
+  version "0.3.202612171529"
   license "MIT"
   head "https://github.com/AI-AgentLens/agentshield-oss.git", branch: "main"
 
